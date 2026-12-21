@@ -17,6 +17,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 
@@ -119,6 +120,17 @@ double TractionLimiter::limit_velocity(double & v)
 double TractionLimiter::limit_acceleration(double & v, double v0, double dt)
 {
   const double tmp = v;
+
+  // Reversal: brake to zero at the deceleration limit first. Judged by the magnitudes alone, a
+  // command to the same speed in the other direction counts as speeding up and would brake at the
+  // (much lower) acceleration limit.
+  if (v * v0 < 0.0)
+  {
+    const bool limited = !std::isnan(max_deceleration_);
+    const double dv = limited ? std::min(std::fabs(v0), max_deceleration_ * dt) : std::fabs(v0);
+    v = v0 - std::copysign(dv, v0);
+    return v / tmp;
+  }
 
   double dv_min;
   double dv_max;

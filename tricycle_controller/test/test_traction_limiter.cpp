@@ -487,6 +487,35 @@ TEST(SpeedLimiterTest, testDecelerationLimits)
   }
 }
 
+TEST(SpeedLimiterTest, testReversalBrakesWithDecelerationLimit)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  // slow speeding up, free braking
+  tricycle_controller::TractionLimiter limiter(nan, nan, nan, 4.8, nan, 1000.0, nan, nan);
+  for (const double sign : {1.0, -1.0})
+  {
+    // same and higher speed in the other direction: stop at once, not at 4.8 rad/s^2
+    for (const double target : {-2.0, -4.0, -8.0})
+    {
+      double v = sign * target;
+      limiter.limit(v, sign * 4.0, sign * 4.0, 0.02);
+      EXPECT_DOUBLE_EQ(v, 0.0);
+      // then speed up in the new direction with the acceleration limit
+      v = sign * target;
+      limiter.limit(v, 0.0, sign * 4.0, 0.02);
+      EXPECT_DOUBLE_EQ(v, -sign * 4.8 * 0.02);
+    }
+  }
+  // a finite deceleration limit holds until zero, without crossing it
+  tricycle_controller::TractionLimiter braking(nan, nan, nan, 1.0, nan, 3.0, nan, nan);
+  double v = -10.0;
+  braking.limit(v, 10.0, 10.0, 0.5);
+  EXPECT_DOUBLE_EQ(v, 8.5);
+  v = -10.0;
+  braking.limit(v, 1.0, 1.0, 0.5);
+  EXPECT_DOUBLE_EQ(v, 0.0);
+}
+
 TEST(SpeedLimiterTest, testJerkLimits)
 {
   {
