@@ -523,6 +523,28 @@ TEST_F(TestTricycleControllerSteering, set_exact_mode_request_threshold_override
   EXPECT_GT(traction_cmd(), 0.0);
 }
 
+// amr47 2026-12-20: the traction is released in one step once the wheel is at its angle, which
+// rocked the load. A turn starts gentler than a straight drive.
+TEST_F(TestTricycleControllerSteering, traction_ramp_is_gentler_with_the_wheel_turned)
+{
+  init_and_activate(
+    {rclcpp::Parameter("traction.max_acceleration", 6.8),
+     rclcpp::Parameter("traction.max_acceleration_full_steer", 3.2)});
+  double t = 0.0;
+
+  steering_state_ = M_PI_2;
+  step(0.0, 5.0, t);
+  EXPECT_NEAR(traction_cmd(), 3.2 * DT, 1e-6);
+
+  t += DT;
+  steering_state_ = 0.0;
+  step(0.0, 0.0, t);  // stop
+  EXPECT_DOUBLE_EQ(traction_cmd(), 0.0);
+  t += DT;
+  step(1.0, 0.0, t);
+  EXPECT_NEAR(traction_cmd(), 6.8 * DT, 1e-6);
+}
+
 TEST_F(TestTricycleControllerSteering, near_zero_twist_holds_the_steering_instead_of_spinning_it)
 {
   init_and_activate();

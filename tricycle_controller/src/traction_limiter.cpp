@@ -93,6 +93,40 @@ TractionLimiter::TractionLimiter(
   {
     throw std::invalid_argument("Min jerk cannot be greater than max jerk.");
   }
+
+  max_acceleration_straight_ = max_acceleration_;
+}
+
+void TractionLimiter::set_max_acceleration_full_steer(double max_acceleration_full_steer)
+{
+  if (!std::isnan(max_acceleration_full_steer))
+  {
+    if (max_acceleration_full_steer < 0)
+    {
+      throw std::invalid_argument("Max acceleration at full steer cannot be negative.");
+    }
+    if (std::isnan(max_acceleration_straight_))
+    {
+      throw std::invalid_argument("Max acceleration at full steer needs max acceleration.");
+    }
+    if (max_acceleration_full_steer < min_acceleration_)
+    {
+      throw std::invalid_argument(
+        "Max acceleration at full steer cannot be less than min acceleration.");
+    }
+  }
+  max_acceleration_full_steer_ = max_acceleration_full_steer;
+  max_acceleration_ = max_acceleration_straight_;
+}
+
+void TractionLimiter::set_steering_angle(double steering_angle)
+{
+  if (std::isnan(max_acceleration_full_steer_)) return;
+
+  const double turned =
+    std::isnan(steering_angle) ? 1.0 : std::min(std::fabs(steering_angle) / M_PI_2, 1.0);
+  max_acceleration_ = max_acceleration_straight_ +
+                      turned * (max_acceleration_full_steer_ - max_acceleration_straight_);
 }
 
 double TractionLimiter::limit(double & v, double v0, double v1, double dt)

@@ -125,6 +125,12 @@ tricycle_controller:
     }
   }
   traction:
+    # max_acceleration applies with the wheel straight and falls linearly to this value at a
+    # measured steering angle of +-pi/2. NAN: max_acceleration at every steering angle.
+    max_acceleration_full_steer: {
+      type: double,
+      default_value: .NAN,
+    }
     # "The positive limit will be applied to both directions. Setting different limits for positive "
     # "and negative directions is not supported. Actuators are "
     # "assumed to have the same constraints in both directions"

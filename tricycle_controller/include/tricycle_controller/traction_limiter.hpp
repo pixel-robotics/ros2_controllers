@@ -90,6 +90,23 @@ public:
    */
   double limit_jerk(double & v, double v0, double v1, double dt);
 
+  /**
+   * \brief Lower the maximum acceleration with the steering angle
+   *
+   * max_acceleration of the constructor applies with the wheel straight and falls linearly to
+   * this value at +-pi/2, where the drive wheel pushes the robot sideways and rocks the load.
+   *
+   * \param [in] max_acceleration_full_steer Maximum acceleration at +-pi/2, NAN = no scaling
+   * \throws std::invalid_argument if negative, or set without max_acceleration
+   */
+  void set_max_acceleration_full_steer(double max_acceleration_full_steer);
+
+  /**
+   * \brief Apply the steering angle to the maximum acceleration, before limit()
+   * \param [in] steering_angle Measured steering angle [rad]; NAN counts as full steer
+   */
+  void set_steering_angle(double steering_angle);
+
 private:
   // Velocity limits:
   double min_velocity_;
@@ -97,7 +114,9 @@ private:
 
   // Acceleration limits:
   double min_acceleration_;
-  double max_acceleration_;
+  double max_acceleration_;  // in use, see set_steering_angle()
+  double max_acceleration_straight_;
+  double max_acceleration_full_steer_ = NAN;
 
   // Deceleration limits:
   double min_deceleration_;

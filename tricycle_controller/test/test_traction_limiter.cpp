@@ -516,6 +516,39 @@ TEST(SpeedLimiterTest, testReversalBrakesWithDecelerationLimit)
   EXPECT_DOUBLE_EQ(v, 0.0);
 }
 
+TEST(SpeedLimiterTest, testAccelerationFallsWithTheSteeringAngle)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  tricycle_controller::TractionLimiter limiter(nan, nan, nan, 6.8, nan, 1000.0, nan, nan);
+  const auto step = [&limiter](double steering)
+  {
+    limiter.set_steering_angle(steering);
+    double v = 10.0;
+    limiter.limit(v, 0.0, 0.0, 1.0);
+    return v;
+  };
+  EXPECT_DOUBLE_EQ(step(M_PI_2), 6.8) << "no scaling unless configured";
+
+  limiter.set_max_acceleration_full_steer(3.2);
+  EXPECT_DOUBLE_EQ(step(0.0), 6.8);
+  EXPECT_DOUBLE_EQ(step(M_PI_4), 5.0);
+  EXPECT_DOUBLE_EQ(step(-M_PI_4), 5.0);
+  EXPECT_DOUBLE_EQ(step(M_PI_2), 3.2);
+  EXPECT_DOUBLE_EQ(step(-1.62), 3.2) << "past 90 deg stays at the full steer limit";
+  EXPECT_DOUBLE_EQ(step(nan), 3.2);
+  EXPECT_DOUBLE_EQ(step(0.0), 6.8);
+
+  // braking does not depend on the steering
+  limiter.set_steering_angle(M_PI_2);
+  double v = 0.0;
+  limiter.limit(v, 8.0, 8.0, 0.02);
+  EXPECT_DOUBLE_EQ(v, 0.0);
+
+  EXPECT_THROW(limiter.set_max_acceleration_full_steer(-1.0), std::invalid_argument);
+  tricycle_controller::TractionLimiter unlimited;
+  EXPECT_THROW(unlimited.set_max_acceleration_full_steer(3.2), std::invalid_argument);
+}
+
 TEST(SpeedLimiterTest, testJerkLimits)
 {
   {
