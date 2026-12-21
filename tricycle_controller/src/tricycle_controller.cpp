@@ -347,6 +347,8 @@ controller_interface::return_type TricycleController::update(
   auto & last_command = previous_commands_.back();
   auto & second_to_last_command = previous_commands_.front();
 
+  // The measured angle: the wheel still pushes sideways while it turns back to straight.
+  limiter_traction_.set_steering_angle(alpha_read);
   limiter_traction_.limit(
     Ws_write, last_command.speed, second_to_last_command.speed, period.seconds());
 
@@ -487,6 +489,8 @@ CallbackReturn TricycleController::on_configure(const rclcpp_lifecycle::State & 
       params_.traction.min_acceleration, params_.traction.max_acceleration,
       params_.traction.min_deceleration, params_.traction.max_deceleration,
       params_.traction.min_jerk, params_.traction.max_jerk);
+    limiter_traction_.set_max_acceleration_full_steer(
+      params_.traction.max_acceleration_full_steer);
   }
   catch (const std::invalid_argument & e)
   {

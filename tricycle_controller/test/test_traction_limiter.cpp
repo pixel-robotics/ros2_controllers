@@ -487,6 +487,68 @@ TEST(SpeedLimiterTest, testDecelerationLimits)
   }
 }
 
+TEST(SpeedLimiterTest, testReversalBrakesWithDecelerationLimit)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  // slow speeding up, free braking
+  tricycle_controller::TractionLimiter limiter(nan, nan, nan, 4.8, nan, 1000.0, nan, nan);
+  for (const double sign : {1.0, -1.0})
+  {
+    // same and higher speed in the other direction: stop at once, not at 4.8 rad/s^2
+    for (const double target : {-2.0, -4.0, -8.0})
+    {
+      double v = sign * target;
+      limiter.limit(v, sign * 4.0, sign * 4.0, 0.02);
+      EXPECT_DOUBLE_EQ(v, 0.0);
+      // then speed up in the new direction with the acceleration limit
+      v = sign * target;
+      limiter.limit(v, 0.0, sign * 4.0, 0.02);
+      EXPECT_DOUBLE_EQ(v, -sign * 4.8 * 0.02);
+    }
+  }
+  // a finite deceleration limit holds until zero, without crossing it
+  tricycle_controller::TractionLimiter braking(nan, nan, nan, 1.0, nan, 3.0, nan, nan);
+  double v = -10.0;
+  braking.limit(v, 10.0, 10.0, 0.5);
+  EXPECT_DOUBLE_EQ(v, 8.5);
+  v = -10.0;
+  braking.limit(v, 1.0, 1.0, 0.5);
+  EXPECT_DOUBLE_EQ(v, 0.0);
+}
+
+TEST(SpeedLimiterTest, testAccelerationFallsWithTheSteeringAngle)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  tricycle_controller::TractionLimiter limiter(nan, nan, nan, 6.8, nan, 1000.0, nan, nan);
+  const auto step = [&limiter](double steering)
+  {
+    limiter.set_steering_angle(steering);
+    double v = 10.0;
+    limiter.limit(v, 0.0, 0.0, 1.0);
+    return v;
+  };
+  EXPECT_DOUBLE_EQ(step(M_PI_2), 6.8) << "no scaling unless configured";
+
+  limiter.set_max_acceleration_full_steer(3.2);
+  EXPECT_DOUBLE_EQ(step(0.0), 6.8);
+  EXPECT_DOUBLE_EQ(step(M_PI_4), 5.0);
+  EXPECT_DOUBLE_EQ(step(-M_PI_4), 5.0);
+  EXPECT_DOUBLE_EQ(step(M_PI_2), 3.2);
+  EXPECT_DOUBLE_EQ(step(-1.62), 3.2) << "past 90 deg stays at the full steer limit";
+  EXPECT_DOUBLE_EQ(step(nan), 3.2);
+  EXPECT_DOUBLE_EQ(step(0.0), 6.8);
+
+  // braking does not depend on the steering
+  limiter.set_steering_angle(M_PI_2);
+  double v = 0.0;
+  limiter.limit(v, 8.0, 8.0, 0.02);
+  EXPECT_DOUBLE_EQ(v, 0.0);
+
+  EXPECT_THROW(limiter.set_max_acceleration_full_steer(-1.0), std::invalid_argument);
+  tricycle_controller::TractionLimiter unlimited;
+  EXPECT_THROW(unlimited.set_max_acceleration_full_steer(3.2), std::invalid_argument);
+}
+
 TEST(SpeedLimiterTest, testJerkLimits)
 {
   {
