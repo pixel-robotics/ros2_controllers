@@ -129,11 +129,28 @@ void TractionLimiter::set_steering_angle(double steering_angle)
                       turned * (max_acceleration_full_steer_ - max_acceleration_straight_);
 }
 
+void TractionLimiter::set_max_acceleration_jerk(double max_acceleration_jerk)
+{
+  if (!std::isnan(max_acceleration_jerk))
+  {
+    if (max_acceleration_jerk <= 0)
+    {
+      throw std::invalid_argument("Max acceleration jerk must be positive.");
+    }
+    if (std::isnan(max_acceleration_))
+    {
+      throw std::invalid_argument("Max acceleration jerk needs max acceleration.");
+    }
+  }
+  max_acceleration_jerk_ = max_acceleration_jerk;
+}
+
 double TractionLimiter::limit(double & v, double v0, double v1, double dt)
 {
   const double tmp = v;
 
   if (!std::isnan(min_jerk_) && !std::isnan(max_jerk_)) limit_jerk(v, v0, v1, dt);
+  if (!std::isnan(max_acceleration_jerk_)) limit_acceleration_jerk(v, v0, v1, dt);
   if (!std::isnan(min_acceleration_) && !std::isnan(max_acceleration_))
     limit_acceleration(v, v0, dt);
   if (!std::isnan(min_velocity_) && !std::isnan(max_velocity_)) limit_velocity(v);
@@ -183,6 +200,21 @@ double TractionLimiter::limit_acceleration(double & v, double v0, double dt)
   v = v0 + dv;
 
   return tmp != 0.0 ? v / tmp : 1.0;
+}
+
+void TractionLimiter::limit_acceleration_jerk(double & v, double v0, double v1, double dt)
+{
+  const double left = std::fabs(v) - std::fabs(v0);
+  if (v * v0 < 0.0 || left <= 0.0) return;  // reversal or braking
+
+  const double da = max_acceleration_jerk_ * dt;
+  // build-up from the last acceleration (from 0 if the last command was slowing down)
+  const double build_up = std::max((std::fabs(v0) - std::fabs(v1)) / dt, 0.0) + da;
+  // fade-out: the highest acceleration that still falls to 0 at this rate within what is left
+  const double fade_out =
+    std::sqrt(0.25 * da * da + 2.0 * max_acceleration_jerk_ * left) - 0.5 * da;
+  const double dv = std::min(left, std::min(build_up, fade_out) * dt);
+  v = std::copysign(std::fabs(v0) + dv, v);
 }
 
 double TractionLimiter::limit_jerk(double & v, double v0, double v1, double dt)

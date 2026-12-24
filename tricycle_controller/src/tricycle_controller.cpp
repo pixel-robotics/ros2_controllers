@@ -491,6 +491,7 @@ CallbackReturn TricycleController::on_configure(const rclcpp_lifecycle::State & 
       params_.traction.min_jerk, params_.traction.max_jerk);
     limiter_traction_.set_max_acceleration_full_steer(
       params_.traction.max_acceleration_full_steer);
+    limiter_traction_.set_max_acceleration_jerk(params_.traction.max_acceleration_jerk);
   }
   catch (const std::invalid_argument & e)
   {
