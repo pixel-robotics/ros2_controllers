@@ -80,6 +80,15 @@ public:
   double limit_acceleration(double & v, double v0, double dt);
 
   /**
+   * \brief Limit the change of the acceleration while speeding up (set_max_acceleration_jerk)
+   * \param [in, out] v  Velocity
+   * \param [in]      v0 Previous velocity to v
+   * \param [in]      v1 Previous velocity to v0
+   * \param [in]      dt Time step [s]
+   */
+  void limit_acceleration_jerk(double & v, double v0, double v1, double dt);
+
+  /**
    * \brief Limit the jerk
    * \param [in, out] v  Velocity [m/s] or [rad/s]
    * \param [in]      v0 Previous velocity to v  [m/s] or [rad/s]
@@ -107,6 +116,15 @@ public:
    */
   void set_steering_angle(double steering_angle);
 
+  /**
+   * \brief Limit how fast the acceleration builds up and fades out while speeding up.
+   *
+   * Speeding up only: braking and reversals are not touched, so a stop is never stretched. Unlike
+   * max_jerk the acceleration fades out before the commanded speed is reached (no overshoot).
+   * \param max_acceleration_jerk [unit of velocity/s^2]; NaN turns it off
+   */
+  void set_max_acceleration_jerk(double max_acceleration_jerk);
+
 private:
   // Velocity limits:
   double min_velocity_;
@@ -117,6 +135,7 @@ private:
   double max_acceleration_;  // in use, see set_steering_angle()
   double max_acceleration_straight_;
   double max_acceleration_full_steer_ = NAN;
+  double max_acceleration_jerk_ = NAN;
 
   // Deceleration limits:
   double min_deceleration_;

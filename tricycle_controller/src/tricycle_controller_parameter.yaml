@@ -131,6 +131,12 @@ tricycle_controller:
       type: double,
       default_value: .NAN,
     }
+    # How fast the acceleration builds up and fades out while speeding up (rad/s^3). Braking is not
+    # touched, unlike with max_jerk. Needs max_acceleration. NAN: off.
+    max_acceleration_jerk: {
+      type: double,
+      default_value: .NAN,
+    }
     # "The positive limit will be applied to both directions. Setting different limits for positive "
     # "and negative directions is not supported. Actuators are "
     # "assumed to have the same constraints in both directions"

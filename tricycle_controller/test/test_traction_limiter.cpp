@@ -549,6 +549,43 @@ TEST(SpeedLimiterTest, testAccelerationFallsWithTheSteeringAngle)
   EXPECT_THROW(unlimited.set_max_acceleration_full_steer(3.2), std::invalid_argument);
 }
 
+TEST(SpeedLimiterTest, testAccelerationJerkOnlyWhileSpeedingUp)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double dt = 0.02, max_acc = 8.0, jerk = 32.0;
+  tricycle_controller::TractionLimiter limiter(nan, nan, nan, max_acc, nan, 1000.0, nan, nan);
+  limiter.set_max_acceleration_jerk(jerk);
+
+  for (const double sign : {1.0, -1.0})
+  {
+    double v0 = 0.0, v1 = 0.0, last_acc = 0.0, peak = 0.0;
+    // start to 2.4, step up to 8, each reached without a jump of the acceleration or overshoot
+    for (const double target : {2.4, 8.0})
+    {
+      for (int i = 0; i < 100; ++i)
+      {
+        double v = sign * target;
+        limiter.limit(v, v0, v1, dt);
+        const double acc = (std::fabs(v) - std::fabs(v0)) / dt;
+        // the last step of the fade-out covers what the 20 ms steps left over
+        EXPECT_LE(std::fabs(acc - last_acc), 1.2 * jerk * dt);
+        EXPECT_LE(std::fabs(v), target + 1e-9);
+        peak = std::max(peak, acc);
+        last_acc = acc;
+        v1 = v0;
+        v0 = v;
+      }
+      EXPECT_NEAR(v0, sign * target, 1e-3);
+    }
+    EXPECT_NEAR(peak, max_acc, 1e-6);
+    // a stop out of full speed is not delayed
+    double v = 0.0;
+    limiter.limit(v, v0, v1, dt);
+    EXPECT_DOUBLE_EQ(v, 0.0);
+  }
+  EXPECT_THROW(limiter.set_max_acceleration_jerk(0.0), std::invalid_argument);
+}
+
 TEST(SpeedLimiterTest, testJerkLimits)
 {
   {
